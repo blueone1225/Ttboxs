@@ -1,0 +1,1942 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>戰鬥陀螺 X 透明三層收納盒 - 3D 180度互動與自訂物件展示</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- 載入 Google Fonts: Noto Sans TC 與 Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            background-color: #0f172a;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        /* 自訂滑桿樣式 */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            background: rgba(148, 163, 184, 0.3);
+            border-radius: 999px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 2px 8px rgba(56, 189, 248, 0.55);
+            border: 2px solid #0f172a;
+            transition: transform 0.15s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        /* 深色工作室玻璃擬態面板 */
+        .studio-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.45);
+        }
+        /* 隱藏捲軸 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="text-slate-100">
+
+    <!-- 3D 畫布容器 -->
+    <div id="canvas-container"></div>
+
+    <!-- 頂部標題列、新增物件按鈕與視角快捷鍵 -->
+    <header class="fixed top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-10">
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <div class="studio-panel rounded-2xl px-3.5 py-2 flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-sky-500/20">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="9" />
+                        <circle cx="12" cy="12" r="3" />
+                        <path d="M12 3L14.5 9M21 12L15 14.5M12 21L9.5 15M3 12L9 9.5" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-sm sm:text-base font-bold text-white tracking-tight leading-tight">戰鬥陀螺 X 透明三層收納盒</h1>
+                    <p class="text-[11px] text-slate-400">180° 展示 • 拖曳物件改位 • 點擊檢視 • 拖曳空白轉視角</p>
+                </div>
+            </div>
+
+            <!-- + 上傳圖片新增物件按鈕 -->
+            <button onclick="openUploadModal()" class="px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-lg shadow-sky-500/25 active:scale-95 transition flex items-center gap-1.5 border border-sky-300/30">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                </svg>
+                <span>上傳圖片新增物件</span>
+            </button>
+        </div>
+
+        <!-- 快捷視角按鈕群 -->
+        <div class="studio-panel rounded-2xl p-1.5 pointer-events-auto flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
+            <button onclick="setCameraView(-90, 22)" class="view-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-800 transition whitespace-nowrap" data-angle="-90">左側 -90°</button>
+            <button onclick="setCameraView(-45, 28)" class="view-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-800 transition whitespace-nowrap" data-angle="-45">左斜 -45°</button>
+            <button onclick="setCameraView(0, 25)" class="view-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-slate-950 shadow-sm transition whitespace-nowrap" data-angle="0">正面 0°</button>
+            <button onclick="setCameraView(45, 28)" class="view-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-800 transition whitespace-nowrap" data-angle="45">右斜 +45°</button>
+            <button onclick="setCameraView(90, 22)" class="view-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-800 transition whitespace-nowrap" data-angle="90">右側 +90°</button>
+            <button onclick="setCameraView(0, 58)" class="view-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/20 transition whitespace-nowrap" data-angle="top">俯視角</button>
+        </div>
+    </header>
+
+    <!-- 右側 內容物詳情與即時微調面板 (點擊任何預設或自訂物件時顯示) -->
+    <aside id="detail-panel" class="fixed right-3 top-20 sm:right-4 sm:top-20 w-72 sm:w-80 studio-panel rounded-2xl p-4 z-20 transition-all duration-300 opacity-0 translate-y-2 pointer-events-none max-h-[72vh] overflow-y-auto no-scrollbar">
+        <div class="flex items-start justify-between gap-2 mb-2">
+            <span id="detail-layer-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/30">
+                第一層 • 上掀蓋區
+            </span>
+            <button onclick="clearSelection()" class="w-6 h-6 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 text-xs transition" title="關閉詳情">
+                ✕
+            </button>
+        </div>
+
+        <!-- 若為上傳圖片的自訂物件，顯示完整圖片預覽 -->
+        <div id="detail-image-wrapper" class="hidden mb-3 rounded-xl overflow-hidden border border-slate-700 bg-slate-900/90 flex items-center justify-center p-2">
+            <img id="detail-image-preview" src="" alt="物件圖片預覽" class="max-h-32 w-auto object-contain rounded-lg">
+        </div>
+
+        <h2 id="detail-title" class="text-base font-bold text-white mb-0.5">黃綠內圈銀色陀螺</h2>
+        <p id="detail-subtitle" class="text-xs text-slate-400 mb-3">獨立透明小方盒防護 • 前排左側</p>
+        
+        <div class="space-y-2 text-xs text-slate-300 bg-slate-900/75 rounded-xl p-3 border border-slate-800">
+            <div class="flex justify-between">
+                <span class="text-slate-400">造型 / 防護：</span>
+                <span id="detail-protection" class="font-semibold text-slate-100">獨立方形壓克力小盒</span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-slate-400">收納位置：</span>
+                <span id="detail-position" class="font-semibold text-slate-100">第一層前排左側</span>
+            </div>
+            <div class="pt-1.5 border-t border-slate-800">
+                <span class="text-slate-400 block mb-0.5">備註說明：</span>
+                <p id="detail-note" class="text-slate-200 leading-relaxed">雙層透明盒完全防刮防氧化。</p>
+            </div>
+        </div>
+
+        <!-- 自訂上傳物件專屬控制區：切換層級、微調 X/Z 座標、刪除 -->
+        <div id="custom-item-controls" class="hidden mt-3 pt-3 border-t border-slate-800 space-y-2.5">
+            <div class="text-[11px] font-bold text-sky-400 uppercase tracking-wider">自訂物件位置與層級調整</div>
+            
+            <div>
+                <label class="block text-[11px] text-slate-400 mb-1">移動收納層級</label>
+                <select id="edit-item-tier" onchange="updateSelectedCustomTier(this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400">
+                    <option value="1F">1F 上掀蓋區</option>
+                    <option value="2F">2F 中層抽屜</option>
+                    <option value="3F">3F 底層抽屜</option>
+                </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <div class="flex justify-between text-[11px] text-slate-400 mb-0.5">
+                        <span>左右 X</span>
+                        <span id="edit-x-val" class="font-mono text-slate-200">0.0</span>
+                    </div>
+                    <input id="edit-item-x" type="range" min="-1.4" max="1.4" step="0.05" value="0" oninput="updateSelectedCustomPos()" class="w-full">
+                </div>
+                <div>
+                    <div class="flex justify-between text-[11px] text-slate-400 mb-0.5">
+                        <span>前後 Z</span>
+                        <span id="edit-z-val" class="font-mono text-slate-200">0.0</span>
+                    </div>
+                    <input id="edit-item-z" type="range" min="-1.3" max="1.3" step="0.05" value="0" oninput="updateSelectedCustomPos()" class="w-full">
+                </div>
+            </div>
+
+            <button onclick="deleteSelectedCustomItem()" class="w-full py-2 rounded-xl text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 transition flex items-center justify-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+                <span>刪除此自訂物件</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- 上傳圖片新增物件 Modal 視窗 -->
+    <div id="upload-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="bg-slate-900 border border-slate-700/80 rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+            <!-- Modal 標題 -->
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/90">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-400">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-sm sm:text-base font-bold text-white">上傳圖片新增 3D 收納物件</h3>
+                        <p class="text-[11px] text-slate-400">支援拖放照片或快速選擇預設貼圖生成 3D 示意</p>
+                    </div>
+                </div>
+                <button onclick="closeUploadModal()" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-sm transition">✕</button>
+            </div>
+
+            <!-- Modal 表單內容 -->
+            <div class="p-5 overflow-y-auto space-y-4 text-xs">
+                <!-- 1. 圖片拖放與選擇區 -->
+                <div>
+                    <div id="drop-zone" onclick="document.getElementById('file-input').click()" class="border-2 border-dashed border-slate-700 hover:border-sky-400 bg-slate-950/60 rounded-2xl p-4 text-center cursor-pointer transition relative group">
+                        <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="handleFileSelect(event)">
+                        
+                        <div id="upload-placeholder" class="py-2">
+                            <div class="w-10 h-10 rounded-full bg-slate-800 group-hover:bg-sky-500/20 text-slate-400 group-hover:text-sky-400 mx-auto mb-2 flex items-center justify-center transition">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                                </svg>
+                            </div>
+                            <p class="font-semibold text-slate-200 mb-0.5">點擊選擇或拖放圖片到此處</p>
+                            <p class="text-[11px] text-slate-500">支援 PNG / JPG / WebP（自動壓縮並貼圖至 3D 模型）</p>
+                        </div>
+
+                        <div id="upload-preview-box" class="hidden flex items-center justify-center gap-4">
+                            <img id="modal-preview-img" src="" alt="預覽圖" class="w-20 h-20 object-contain rounded-xl bg-slate-900 border border-slate-700 p-1">
+                            <div class="text-left">
+                                <p class="font-semibold text-sky-400 mb-1">✓ 圖片已載入就緒</p>
+                                <p class="text-[11px] text-slate-400">點擊可重新更換其他圖片</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 快速測試預設貼圖按鈕 -->
+                    <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] text-slate-400 mr-1">無圖片？快速測試貼圖：</span>
+                        <button type="button" onclick="applyPresetSticker('UX-10 惡魔戰錘', '#ef4444', '🔨')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">🔨 惡魔戰錘</button>
+                        <button type="button" onclick="applyPresetSticker('0.65cm 骷髏貼紙', '#eab308', '💀')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">💀 骷髏貼紙</button>
+                        <button type="button" onclick="applyPresetSticker('烏薩奇限定徽章', '#f59e0b', '🐰')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">🐰 烏薩奇</button>
+                        <button type="button" onclick="applyPresetSticker('機甲恐龍中心蓋', '#10b981', '🦖')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">🦖 機甲恐龍</button>
+                    </div>
+                </div>
+
+                <!-- 2. 物件名稱與收納層級 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">物件名稱</label>
+                        <input id="input-item-name" type="text" placeholder="例如：UX-10 惡魔戰錘" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-400">
+                    </div>
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">目標收納層級</label>
+                        <select id="input-item-tier" onchange="autoSuggestPositionForModal()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-400">
+                            <option value="1F">1F 上掀蓋區（頂層展示）</option>
+                            <option value="2F" selected>2F 中層抽屜（烤漆/主力）</option>
+                            <option value="3F">3F 底層抽屜（備用/零件）</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 3. 3D 示意造型選擇 -->
+                <div>
+                    <label class="block text-slate-300 font-semibold mb-1.5">3D 示意造型</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="item-style" value="beyblade" checked class="peer hidden">
+                            <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 peer-checked:border-sky-400 peer-checked:bg-sky-500/10 text-center transition">
+                                <div class="text-base mb-0.5">🌀</div>
+                                <div class="font-bold text-slate-100">陀螺圓盤</div>
+                                <div class="text-[10px] text-slate-400">金屬外環＋頂面貼圖</div>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="item-style" value="cube" class="peer hidden">
+                            <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 peer-checked:border-sky-400 peer-checked:bg-sky-500/10 text-center transition">
+                                <div class="text-base mb-0.5">🧊</div>
+                                <div class="font-bold text-slate-100">透明小方盒</div>
+                                <div class="text-[10px] text-slate-400">壓克力方盒內嵌貼圖</div>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="item-style" value="standee" class="peer hidden">
+                            <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 peer-checked:border-sky-400 peer-checked:bg-sky-500/10 text-center transition">
+                                <div class="text-base mb-0.5">🪪</div>
+                                <div class="font-bold text-slate-100">立牌／袋裝卡</div>
+                                <div class="text-[10px] text-slate-400">透明立牌／夾鏈袋卡</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 4. 位置配置 (自動防重疊排位 + 手動微調滑桿) -->
+                <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="font-semibold text-slate-300">擺放位置（已自動避開現有物件）</span>
+                        <button type="button" onclick="autoSuggestPositionForModal()" class="text-[11px] text-sky-400 hover:text-sky-300 underline">重新自動找空位</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <div class="flex justify-between text-[11px] text-slate-400 mb-0.5">
+                                <span>左右位置 X</span>
+                                <span id="modal-x-val" class="font-mono text-slate-200">0.0</span>
+                            </div>
+                            <input id="input-pos-x" type="range" min="-1.4" max="1.4" step="0.05" value="0" oninput="document.getElementById('modal-x-val').textContent=parseFloat(this.value).toFixed(2)" class="w-full">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] text-slate-400 mb-0.5">
+                                <span>前後位置 Z</span>
+                                <span id="modal-z-val" class="font-mono text-slate-200">0.0</span>
+                            </div>
+                            <input id="input-pos-z" type="range" min="-1.3" max="1.3" step="0.05" value="0" oninput="document.getElementById('modal-z-val').textContent=parseFloat(this.value).toFixed(2)" class="w-full">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. 備註說明 -->
+                <div>
+                    <label class="block text-slate-300 font-semibold mb-1">備註說明（選填）</label>
+                    <input id="input-item-note" type="text" placeholder="例如：搭配 0.65cm 客製貼紙、備用配置..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-400">
+                </div>
+
+                <!-- 提示訊息框 (取代 alert) -->
+                <div id="modal-error-msg" class="hidden text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2 text-xs">
+                    請先選擇一張圖片或點擊上方快速測試貼圖！
+                </div>
+            </div>
+
+            <!-- Modal 底部按鈕 -->
+            <div class="px-5 py-3.5 border-t border-slate-800 bg-slate-900/95 flex items-center justify-end gap-2">
+                <button onclick="closeUploadModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition">取消</button>
+                <button onclick="confirmAddCustomItem()" class="px-5 py-2 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-lg shadow-sky-500/20 transition">放入 3D 收納盒</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部控制面板：180度滑桿 + 分層開關 + 重設還原 -->
+    <footer class="fixed bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 flex flex-col items-center gap-2 pointer-events-none z-10">
+        
+        <!-- 180度水平旋轉滑桿條 -->
+        <div class="studio-panel rounded-2xl px-4 py-2 w-full max-w-xl pointer-events-auto flex items-center gap-3">
+            <span class="text-[11px] font-bold text-slate-400 whitespace-nowrap">左 -90°</span>
+            <input id="angle-slider" type="range" min="-90" max="90" value="0" step="1" class="w-full">
+            <span class="text-[11px] font-bold text-slate-400 whitespace-nowrap">右 +90°</span>
+            <div class="min-w-[46px] text-center bg-sky-500/20 text-sky-300 border border-sky-400/30 text-xs font-mono font-bold py-0.5 px-1.5 rounded-lg" id="angle-display">
+                0°
+            </div>
+        </div>
+
+        <!-- 抽屜開關與動作按鈕列 -->
+        <div class="studio-panel rounded-2xl p-2 pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 max-w-4xl">
+            <button id="btn-lid" onclick="toggleLayer('lid')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white shadow-sm hover:bg-emerald-500 active:scale-95 transition flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                1F 上掀蓋 (開啟)
+            </button>
+            <button id="btn-drawer1" onclick="toggleLayer('drawer1')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white shadow-sm hover:bg-blue-500 active:scale-95 transition flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-white"></span>
+                2F 中抽屜 (拉出)
+            </button>
+            <button id="btn-drawer2" onclick="toggleLayer('drawer2')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white shadow-sm hover:bg-blue-500 active:scale-95 transition flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-white"></span>
+                3F 底抽屜 (拉出)
+            </button>
+
+            <div class="h-5 w-[1px] bg-slate-700 mx-0.5 hidden sm:block"></div>
+
+            <button onclick="toggleAllLayers()" id="btn-toggle-all" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 active:scale-95 transition">
+                全部收納關閉
+            </button>
+            <button id="btn-free-drag" onclick="toggleFreeDragMode()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 hover:bg-cyan-500/30 active:scale-95 transition flex items-center gap-1.5" title="開啟或關閉 3D 場景中直接拖曳內容物">
+                <span id="free-drag-dot" class="w-2 h-2 rounded-full bg-cyan-300 animate-pulse"></span>
+                <span>自由拖曳內容物：開</span>
+            </button>
+            <button onclick="toggleEmptyMode()" id="btn-empty-mode" class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-500/90 hover:bg-amber-500 text-slate-950 active:scale-95 transition">
+                清空展示 / 歸位
+            </button>
+            <button onclick="resetToOriginalPreset()" id="btn-reset-preset" class="hidden px-3 py-2 rounded-xl text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 active:scale-95 transition" title="清除所有自訂新增物件並還原為初始配置">
+                還原預設配置
+            </button>
+        </div>
+    </footer>
+
+    <!-- 全域輕量提示 Toast -->
+    <div id="toast-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900/95 border border-sky-400/40 text-sky-300 text-xs font-semibold shadow-xl opacity-0 pointer-events-none transition-opacity duration-300">
+        已新增物件並儲存至本機！
+    </div>
+
+    <script>
+        /**
+         * 戰鬥陀螺 X 透明三層收納盒 3D 互動與圖片上傳擴充應用程式
+         */
+
+        const STORAGE_KEY = 'beyblade_storage_custom_items_v1';
+        const TOP_FLOOR_Y = 0.65;
+
+        // 全域 Three.js 變數
+        let scene, camera, renderer, raycaster, mouse;
+        let storageGroup, lidPivot, drawer1Group, drawer2Group;
+        let interactiveItems = [];
+        let customItemsData = []; // 儲存在 localStorage 的自訂物件資料陣列
+        let presetPositionsData = {}; // 儲存預設物件被拖曳後的 X/Z 座標
+        let selectedItem = null;
+        let draggedItem = null;
+        let dragPlane = new THREE.Plane();
+        let dragOffset = new THREE.Vector3();
+        let freeDragEnabled = true;
+        let isEmptyMode = false;
+
+        const PRESET_POS_STORAGE_KEY = 'beyblade_storage_preset_positions_v1';
+
+        // 上傳表單暫存資料URL
+        let pendingUploadDataUrl = null;
+
+        // 狀態控制
+        const state = {
+            lidOpen: true,
+            drawer1Open: true,
+            drawer2Open: true,
+            lidAngle: 88 * (Math.PI / 180),
+            drawer1Z: 1.55,
+            drawer2Z: 2.25,
+            azimuthDeg: 0,
+            targetAzimuthDeg: 0,
+            polarDeg: 28,
+            targetPolarDeg: 28,
+            radius: 13.5,
+            targetRadius: 13.5
+        };
+
+        let isDragging = false;
+        let prevPointer = { x: 0, y: 0 };
+        let dragDistance = 0;
+
+        // 初始化場景
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            // 1. 深色工作室展示背景
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0f172a);
+            scene.fog = new THREE.Fog(0x0f172a, 20, 46);
+
+            // 2. 相機設定
+            camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+            updateCameraPosition(true);
+
+            // 3. 渲染器設定
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.15;
+            container.appendChild(renderer.domElement);
+
+            // 4. 工作室三點打光
+            setupLights();
+
+            // 5. 建立深色霧面工作台桌面
+            createStudioDesk();
+
+            // 6. 建立透明三層壓克力收納盒與原圖 7 組預設內容物
+            buildStorageBoxAndContents();
+            // 7. 從 localStorage 載入使用者自訂上傳物件與預設物件拖曳座標
+            loadCustomItemsFromStorage();
+            loadPresetPositionsFromStorage();
+
+            // 8. 射線偵測與互動事件
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+            bindEvents();
+            bindModalDragAndDrop();
+
+            // 啟動動畫迴圈
+            animate();
+        }
+
+        // 工作室燈光佈置
+        function setupLights() {
+            const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 0.9);
+            hemiLight.position.set(0, 20, 0);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1.25);
+            dirLight.position.set(6, 14, 9);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 2;
+            dirLight.shadow.camera.far = 30;
+            const d = 8;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            dirLight.shadow.bias = -0.0005;
+            scene.add(dirLight);
+
+            // 藍白色冷光邊緣勾勒透明壓克力
+            const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.7);
+            rimLight.position.set(-8, 8, -6);
+            scene.add(rimLight);
+        }
+
+        // 建立深色工作室桌面 (帶微細網格線條方便對位)
+        function createStudioDesk() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(0, 0, 512, 512);
+
+            // 細微工作室切割墊網格
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(0, 0, 512, 512);
+
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.05)';
+            ctx.lineWidth = 1;
+            for (let i = 64; i < 512; i += 64) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, 512);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(0, i);
+                ctx.lineTo(512, i);
+                ctx.stroke();
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            texture.repeat.set(16, 16);
+            texture.anisotropy = 4;
+
+            const floorGeo = new THREE.PlaneGeometry(65, 65);
+            const floorMat = new THREE.MeshStandardMaterial({
+                map: texture,
+                roughness: 0.45,
+                metalness: 0.15
+            });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = -2.6;
+            floor.receiveShadow = true;
+            scene.add(floor);
+        }
+
+        // 壓克力材質工廠
+        function createAcrylicMaterial(isEdge = false) {
+            return new THREE.MeshPhysicalMaterial({
+                color: isEdge ? 0xe0f2fe : 0xf8fafc,
+                transparent: true,
+                opacity: isEdge ? 0.45 : 0.2,
+                roughness: 0.12,
+                metalness: 0.08,
+                reflectivity: 0.9,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.08,
+                depthWrite: false,
+                side: THREE.DoubleSide
+            });
+        }
+
+        // 建立帶高光邊框的透明壓克力板
+        function createAcrylicPanel(w, h, d, x, y, z) {
+            const group = new THREE.Group();
+            const geo = new THREE.BoxGeometry(w, h, d);
+            const mesh = new THREE.Mesh(geo, createAcrylicMaterial(false));
+            mesh.position.set(x, y, z);
+            group.add(mesh);
+
+            const edges = new THREE.EdgesGeometry(geo);
+            const lineMat = new THREE.LineBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.55 });
+            const line = new THREE.LineSegments(edges, lineMat);
+            line.position.set(x, y, z);
+            group.add(line);
+
+            return group;
+        }
+
+        // 繪製預設陀螺上蓋貼圖
+        function createBeybladeTexture(config) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            const cx = 128, cy = 128;
+
+            ctx.clearRect(0, 0, 256, 256);
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            const blades = config.blades || 3;
+            for (let i = 0; i < blades; i++) {
+                ctx.rotate((Math.PI * 2) / blades);
+                ctx.beginPath();
+                ctx.moveTo(25, -45);
+                ctx.quadraticCurveTo(95, -95, 118, -15);
+                ctx.quadraticCurveTo(105, 55, 45, 45);
+                ctx.closePath();
+
+                const grad = ctx.createLinearGradient(-60, -60, 100, 100);
+                grad.addColorStop(0, config.outerColorLight);
+                grad.addColorStop(0.5, config.outerColorMain);
+                grad.addColorStop(1, config.outerColorDark);
+                ctx.fillStyle = grad;
+                ctx.fill();
+
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, 66, 0, Math.PI * 2);
+            ctx.fillStyle = config.innerRingColor;
+            ctx.fill();
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#334155';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, 38, 0, Math.PI * 2);
+            ctx.fillStyle = config.chipBg;
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = config.chipBorder || '#f8fafc';
+            ctx.stroke();
+
+            ctx.fillStyle = config.emblemColor;
+            ctx.font = 'bold 28px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(config.emblemText, cx, cy + 2);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        // 建立預設 3D 戰鬥陀螺
+        function createBeybladeMesh(config) {
+            const group = new THREE.Group();
+
+            const topTex = createBeybladeTexture(config);
+            const bladeGeo = new THREE.CylinderGeometry(0.84, 0.78, 0.24, 32);
+            const bladeSideMat = new THREE.MeshStandardMaterial({
+                color: config.metalTint || 0xcbd5e1,
+                metalness: 0.78,
+                roughness: 0.25
+            });
+            const bladeTopMat = new THREE.MeshStandardMaterial({
+                map: topTex,
+                metalness: 0.45,
+                roughness: 0.28
+            });
+            const bladeMesh = new THREE.Mesh(bladeGeo, [bladeSideMat, bladeTopMat, bladeSideMat]);
+            bladeMesh.position.y = 0.22;
+            bladeMesh.castShadow = true;
+            group.add(bladeMesh);
+
+            const ratchetGeo = new THREE.CylinderGeometry(0.55, 0.5, 0.18, 16);
+            const ratchetMat = new THREE.MeshStandardMaterial({
+                color: config.ratchetColor || 0x334155,
+                transparent: true,
+                opacity: 0.88,
+                roughness: 0.3
+            });
+            const ratchetMesh = new THREE.Mesh(ratchetGeo, ratchetMat);
+            ratchetMesh.position.y = 0.04;
+            group.add(ratchetMesh);
+
+            const bitGeo = new THREE.CylinderGeometry(0.22, 0.14, 0.22, 16);
+            const bitMat = new THREE.MeshStandardMaterial({
+                color: config.bitColor || 0x2563eb,
+                roughness: 0.35
+            });
+            const bitMesh = new THREE.Mesh(bitGeo, bitMat);
+            bitMesh.position.y = -0.14;
+            group.add(bitMesh);
+
+            if (config.hasSquareBox) {
+                const sqBox = createAcrylicPanel(1.92, 1.05, 1.92, 0, 0.22, 0);
+                group.add(sqBox);
+            }
+
+            if (config.hasPadBag) {
+                const bagGeo = new THREE.BoxGeometry(1.85, 0.06, 1.85);
+                const bagMat = new THREE.MeshPhysicalMaterial({
+                    color: 0xffffff,
+                    transparent: true,
+                    opacity: 0.35,
+                    roughness: 0.2
+                });
+                const bag = new THREE.Mesh(bagGeo, bagMat);
+                bag.position.y = -0.26;
+                group.add(bag);
+            }
+
+            group.userData = {
+                isInteractive: true,
+                isCustom: false,
+                info: config.info,
+                homePos: new THREE.Vector3(),
+                homeRotY: config.rotY || 0,
+                presetKey: config.presetKey || null
+            };
+            group.rotation.y = config.rotY || 0;
+            return group;
+        }
+
+        // 建立預設零件夾鏈袋
+        function createPartsBagMesh(config) {
+            const group = new THREE.Group();
+
+            const bagGeo = new THREE.BoxGeometry(config.w || 1.75, 0.34, config.d || 1.55);
+            const bagMat = new THREE.MeshPhysicalMaterial({
+                color: config.isWhiteBag ? 0xf8fafc : 0xe2e8f0,
+                transparent: true,
+                opacity: config.isWhiteBag ? 0.65 : 0.32,
+                roughness: 0.18,
+                depthWrite: false
+            });
+            const bagMesh = new THREE.Mesh(bagGeo, bagMat);
+            group.add(bagMesh);
+
+            const edges = new THREE.EdgesGeometry(bagGeo);
+            const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.6 }));
+            group.add(line);
+
+            if (config.parts) {
+                config.parts.forEach(p => {
+                    const partGeo = p.type === 'bit'
+                        ? new THREE.CylinderGeometry(0.16, 0.11, 0.65, 12)
+                        : new THREE.TorusGeometry(0.28, 0.1, 10, 20);
+                    const partMat = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.35, metalness: 0.2 });
+                    const partMesh = new THREE.Mesh(partGeo, partMat);
+                    partMesh.position.set(p.x, 0, p.z);
+                    if (p.type === 'bit') {
+                        partMesh.rotation.z = Math.PI / 2;
+                        partMesh.rotation.y = p.rot || 0.4;
+                    } else {
+                        partMesh.rotation.x = Math.PI / 2;
+                    }
+                    group.add(partMesh);
+                });
+            }
+
+            group.userData = {
+                isInteractive: true,
+                isCustom: false,
+                info: config.info,
+                homePos: new THREE.Vector3(),
+                homeRotY: config.rotY || 0,
+                presetKey: config.presetKey || null
+            };
+            group.rotation.y = config.rotY || 0;
+            return group;
+        }
+
+        /**
+         * 建立使用者上傳圖片的 3D 自訂物件 (支援三種造型：陀螺圓盤、透明小方盒、立牌／袋裝卡)
+         */
+        function createCustomUploadedMesh(itemData) {
+            const group = new THREE.Group();
+            const loader = new THREE.TextureLoader();
+            const uploadedTex = loader.load(itemData.imageDataUrl);
+            uploadedTex.anisotropy = 4;
+
+            let styleLabel = '';
+
+            if (itemData.style === 'beyblade') {
+                // 造型 A：陀螺圓盤＋上傳圖片貼圖頂面
+                styleLabel = '陀螺圓盤（金屬外環＋上傳貼圖）';
+                const bladeGeo = new THREE.CylinderGeometry(0.84, 0.78, 0.24, 36);
+                const metalMat = new THREE.MeshStandardMaterial({
+                    color: 0xdbeafe,
+                    metalness: 0.82,
+                    roughness: 0.2
+                });
+                const topTexMat = new THREE.MeshStandardMaterial({
+                    map: uploadedTex,
+                    metalness: 0.25,
+                    roughness: 0.3
+                });
+                const bladeMesh = new THREE.Mesh(bladeGeo, [metalMat, topTexMat, metalMat]);
+                bladeMesh.position.y = 0.22;
+                bladeMesh.castShadow = true;
+                group.add(bladeMesh);
+
+                // 金屬裝飾外環邊框
+                const ringGeo = new THREE.TorusGeometry(0.83, 0.045, 12, 36);
+                const ringMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.7, roughness: 0.2 });
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                ring.rotation.x = Math.PI / 2;
+                ring.position.y = 0.33;
+                group.add(ring);
+
+                // 固定環與軸心
+                const ratchet = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.52, 0.48, 0.18, 16),
+                    new THREE.MeshStandardMaterial({ color: 0x0284c7, transparent: true, opacity: 0.85 })
+                );
+                ratchet.position.y = 0.04;
+                group.add(ratchet);
+
+                const bit = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.2, 0.12, 0.22, 16),
+                    new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.3 })
+                );
+                bit.position.y = -0.14;
+                group.add(bit);
+
+            } else if (itemData.style === 'cube') {
+                // 造型 B：透明小方盒＋內部雙面貼圖展示
+                styleLabel = '透明小方盒（壓克力方盒＋內嵌貼圖）';
+                const sqBox = createAcrylicPanel(1.75, 1.0, 1.75, 0, 0.22, 0);
+                group.add(sqBox);
+
+                // 方盒內展示板 (微傾角度方便正面與俯視觀看)
+                const cardGeo = new THREE.PlaneGeometry(1.38, 1.38);
+                const cardMat = new THREE.MeshStandardMaterial({
+                    map: uploadedTex,
+                    transparent: true,
+                    roughness: 0.25,
+                    side: THREE.DoubleSide
+                });
+                const cardMesh = new THREE.Mesh(cardGeo, cardMat);
+                cardMesh.position.y = 0.25;
+                cardMesh.rotation.x = -Math.PI / 2.6;
+                group.add(cardMesh);
+
+            } else {
+                // 造型 C：壓克力立牌 / 夾鏈袋卡片示意
+                styleLabel = '壓克力立牌 / 夾鏈袋貼圖卡';
+                // 底座
+                const baseGeo = new THREE.CylinderGeometry(0.68, 0.74, 0.1, 24);
+                const baseMat = createAcrylicMaterial(true);
+                const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+                baseMesh.position.y = -0.22;
+                group.add(baseMesh);
+
+                // 直立透明壓克力板框
+                const frameGroup = createAcrylicPanel(1.35, 1.35, 0.08, 0, 0.48, 0);
+                group.add(frameGroup);
+
+                // 貼圖層
+                const imgGeo = new THREE.PlaneGeometry(1.24, 1.24);
+                const imgMat = new THREE.MeshBasicMaterial({
+                    map: uploadedTex,
+                    transparent: true,
+                    side: THREE.DoubleSide
+                });
+                const imgMesh = new THREE.Mesh(imgGeo, imgMat);
+                imgMesh.position.set(0, 0.48, 0.045);
+                group.add(imgMesh);
+
+                const imgBack = imgMesh.clone();
+                imgBack.position.z = -0.045;
+                group.add(imgBack);
+            }
+
+            const tierNames = {
+                '1F': '第一層 • 上掀蓋區',
+                '2F': '第二層 • 中層抽屜',
+                '3F': '第三層 • 底層抽屜'
+            };
+
+            group.userData = {
+                isInteractive: true,
+                isCustom: true,
+                customId: itemData.id,
+                info: {
+                    layer: tierNames[itemData.tier] || '自訂收納層',
+                    title: itemData.name,
+                    subtitle: '使用者上傳圖片新增 • 自訂示意物件',
+                    protection: styleLabel,
+                    position: `${itemData.tier} 座標 (X: ${itemData.x.toFixed(2)}, Z: ${itemData.z.toFixed(2)})`,
+                    note: itemData.note || '透過圖片上傳功能新增的 3D 示意物件，可隨時在右側調整位置或切換層級。',
+                    imageDataUrl: itemData.imageDataUrl
+                },
+                homePos: new THREE.Vector3(),
+                homeRotY: 0
+            };
+
+            return group;
+        }
+
+        // 取得指定層級的父容器與基準 Y 高度
+        function getTierContainerAndBaseY(tier) {
+            if (tier === '1F') {
+                return { parent: storageGroup, baseY: TOP_FLOOR_Y + 0.34 };
+            } else if (tier === '2F') {
+                return { parent: drawer1Group, baseY: -0.36 };
+            } else {
+                return { parent: drawer2Group, baseY: -0.36 };
+            }
+        }
+
+        // 建立整體透明三層收納盒與所有原圖內容物
+        function buildStorageBoxAndContents() {
+            storageGroup = new THREE.Group();
+            scene.add(storageGroup);
+
+            const boxW = 4.4;
+            const boxD = 4.2;
+            const baseH = 3.2;
+            const topTrayH = 1.15;
+
+            // 主外框結構
+            storageGroup.add(createAcrylicPanel(boxW, 0.1, boxD, 0, -2.55, 0));
+            storageGroup.add(createAcrylicPanel(0.1, baseH + topTrayH, boxD, -boxW / 2, -2.55 + (baseH + topTrayH) / 2, 0));
+            storageGroup.add(createAcrylicPanel(0.1, baseH + topTrayH, boxD, boxW / 2, -2.55 + (baseH + topTrayH) / 2, 0));
+            storageGroup.add(createAcrylicPanel(boxW, baseH + topTrayH, 0.1, 0, -2.55 + (baseH + topTrayH) / 2, -boxD / 2));
+            storageGroup.add(createAcrylicPanel(boxW - 0.1, 0.08, boxD - 0.1, 0, -0.95, 0));
+            storageGroup.add(createAcrylicPanel(boxW - 0.1, 0.1, boxD - 0.1, 0, TOP_FLOOR_Y, 0));
+            storageGroup.add(createAcrylicPanel(boxW, 0.72, 0.1, 0, TOP_FLOOR_Y + 0.36, boxD / 2));
+            storageGroup.add(createAcrylicPanel(0.06, 0.68, boxD - 0.2, 0, TOP_FLOOR_Y + 0.34, 0));
+            storageGroup.add(createAcrylicPanel(boxW - 0.2, 0.68, 0.06, 0, TOP_FLOOR_Y + 0.34, -0.15));
+
+            // 品牌小貼紙標記
+            const labelGeo = new THREE.PlaneGeometry(0.65, 0.22);
+            const labelMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 });
+            const labelMesh = new THREE.Mesh(labelGeo, labelMat);
+            labelMesh.position.set(-boxW / 2 - 0.06, TOP_FLOOR_Y + 0.35, 1.35);
+            labelMesh.rotation.y = -Math.PI / 2;
+            storageGroup.add(labelMesh);
+
+            // 第一層：頂部上掀蓋
+            lidPivot = new THREE.Group();
+            lidPivot.position.set(0, TOP_FLOOR_Y + topTrayH, -boxD / 2);
+            storageGroup.add(lidPivot);
+
+            const lidPlate = createAcrylicPanel(boxW + 0.08, 0.1, boxD + 0.08, 0, 0.05, boxD / 2);
+            const lidFrontLip = createAcrylicPanel(boxW + 0.08, 0.32, 0.08, 0, -0.12, boxD + 0.02);
+            const lidHandle = createAcrylicPanel(1.1, 0.12, 0.22, 0, 0.06, boxD + 0.14);
+            lidPivot.add(lidPlate, lidFrontLip, lidHandle);
+
+            // 1F 原圖內容物
+            const bey1_FL = createBeybladeMesh({
+                blades: 3, outerColorLight: '#f1f5f9', outerColorMain: '#94a3b8', outerColorDark: '#475569',
+                innerRingColor: '#d9f99d', chipBg: '#fef08a', emblemColor: '#854d0e', emblemText: '⚔',
+                ratchetColor: '#84cc16', bitColor: '#eab308', hasSquareBox: true, rotY: 0.3, presetKey: 'bey1_FL',
+                info: {
+                    layer: '第一層 • 上掀蓋區', title: '黃綠內圈銀色陀螺（獨立小方盒）',
+                    subtitle: '主力高防護配置 • 前排左側', protection: '獨立方形壓克力小盒',
+                    position: '第一層前排左側', note: '外層加裝獨立透明方盒雙重防塵防刮，可直接透過頂蓋檢視黃綠內圈與中心貼紙。'
+                }
+            });
+            setItemHome(bey1_FL, -1.06, TOP_FLOOR_Y + 0.34, 0.92);
+            storageGroup.add(bey1_FL);
+
+            const bey1_FR = createBeybladeMesh({
+                blades: 4, outerColorLight: '#e2e8f0', outerColorMain: '#94a3b8', outerColorDark: '#334155',
+                innerRingColor: '#ca8a04', chipBg: '#b45309', emblemColor: '#fef3c7', emblemText: '♛',
+                ratchetColor: '#dc2626', bitColor: '#b91c1c', hasSquareBox: true, rotY: -0.25, presetKey: 'bey1_FR',
+                info: {
+                    layer: '第一層 • 上掀蓋區', title: '金色中心蓋銀色陀螺（獨立小方盒）',
+                    subtitle: '主力高防護配置 • 前排右側', protection: '獨立方形壓克力小盒',
+                    position: '第一層前排右側', note: '與左側黃綠款一左一右並排於第一層最前方，完整隔離金屬上蓋與其他零件接觸。'
+                }
+            });
+            setItemHome(bey1_FR, 1.06, TOP_FLOOR_Y + 0.34, 0.92);
+            storageGroup.add(bey1_FR);
+
+            const bag1_Bottom = createPartsBagMesh({
+                w: 2.1, d: 1.5, isWhiteBag: false, rotY: 0.08, presetKey: 'bag1_Bottom',
+                parts: [
+                    { type: 'ratchet', color: '#be123c', x: 0.45, z: 0.1 },
+                    { type: 'bit', color: '#1e293b', x: -0.35, z: -0.1, rot: 0.2 },
+                    { type: 'bit', color: '#9f1239', x: 0.1, z: -0.25, rot: -0.5 }
+                ],
+                info: {
+                    layer: '第一層 • 上掀蓋區', title: '深色與紅色備用零件夾鏈袋',
+                    subtitle: '後排底部緩衝墊層', protection: '加厚透明夾鏈袋密封',
+                    position: '第一層後排底部（蒼藍神鷹下方）', note: '平鋪在第一層後排底部收納替換零件，並充當上方藍白色陀螺的防刮軟墊。'
+                }
+            });
+            setItemHome(bag1_Bottom, 0.88, TOP_FLOOR_Y + 0.22, -1.05);
+            storageGroup.add(bag1_Bottom);
+
+            const bag1_Left = createPartsBagMesh({
+                w: 1.75, d: 1.45, isWhiteBag: true, rotY: -0.12, presetKey: 'bag1_Left',
+                parts: [
+                    { type: 'bit', color: '#6b21a8', x: -0.3, z: 0.1, rot: 0.6 },
+                    { type: 'ratchet', color: '#475569', x: 0.3, z: -0.1 }
+                ],
+                info: {
+                    layer: '第一層 • 上掀蓋區', title: '霧白密封零件與貼紙耗材袋',
+                    subtitle: '後排左側緩衝墊層', protection: '霧面高密度夾鏈袋',
+                    position: '第一層後排左側', note: '收納備用小型零件與 0.65cm 客製化中心貼紙包。'
+                }
+            });
+            setItemHome(bag1_Left, -0.95, TOP_FLOOR_Y + 0.24, -1.05);
+            storageGroup.add(bag1_Left);
+
+            const bey1_BR = createBeybladeMesh({
+                blades: 4, outerColorLight: '#f8fafc', outerColorMain: '#cbd5e1', outerColorDark: '#64748b',
+                innerRingColor: '#1d4ed8', chipBg: '#e0f2fe', chipBorder: '#0284c7',
+                emblemColor: '#0369a1', emblemText: '🦅', ratchetColor: '#2563eb', bitColor: '#38bdf8',
+                hasSquareBox: false, rotY: 0.5, presetKey: 'bey1_BR',
+                info: {
+                    layer: '第一層 • 上掀蓋區', title: '藍白色陀螺（蒼藍神鷹配色）',
+                    subtitle: '快取主力機 • 疊放於零件袋上方', protection: '底部墊有零件夾鏈袋防刮',
+                    position: '第一層後排右側上層', note: '疊放在後排右側零件袋上方，掀開上蓋就能一秒拿取對戰。'
+                }
+            });
+            setItemHome(bey1_BR, 0.85, TOP_FLOOR_Y + 0.62, -0.98);
+            storageGroup.add(bey1_BR);
+
+            // 第二層：中層抽屜
+            drawer1Group = new THREE.Group();
+            drawer1Group.position.set(0, -0.15, 0);
+            storageGroup.add(drawer1Group);
+            buildDrawerChassis(drawer1Group, boxW - 0.26, 1.42, boxD - 0.22);
+
+            const bey2_BL = createBeybladeMesh({
+                blades: 3, outerColorLight: '#94a3b8', outerColorMain: '#475569', outerColorDark: '#1e293b',
+                innerRingColor: '#18181b', chipBg: '#09090b', chipBorder: '#eab308',
+                emblemColor: '#facc15', emblemText: '⚡', ratchetColor: '#18181b', bitColor: '#ca8a04',
+                hasPadBag: true, rotY: -0.4, presetKey: 'bey2_BL',
+                info: {
+                    layer: '第二層 • 中層抽屜', title: '黑金色系金屬上蓋陀螺',
+                    subtitle: '沉穩暗黑金配色 • 左後方位置', protection: '底部墊有摺疊透明夾鏈袋防磨',
+                    position: '第二層抽屜左後方', note: '黑金中心蓋搭配深銀金屬外刃，底部鋪有透明防刮袋。'
+                }
+            });
+            setItemHome(bey2_BL, -1.0, -0.36, -0.65);
+            drawer1Group.add(bey2_BL);
+
+            const bey2_FR = createBeybladeMesh({
+                blades: 3, outerColorLight: '#fca5a5', outerColorMain: '#dc2626', outerColorDark: '#991b1b',
+                innerRingColor: '#f97316', chipBg: '#7f1d1d', chipBorder: '#fbbf24',
+                emblemColor: '#fde047', emblemText: '🔥', ratchetColor: '#dc2626', bitColor: '#f59e0b',
+                hasPadBag: false, rotY: 0.7, presetKey: 'bey2_FR',
+                info: {
+                    layer: '第二層 • 中層抽屜', title: '紅橘色金屬烤漆陀螺（鳳凰飛翼）',
+                    subtitle: '高辨識度紅金烤漆 • 右前方位置', protection: '抽屜對角錯位擺放防碰撞',
+                    position: '第二層抽屜右前方', note: '採用左後＋右前對角錯位擺法，保護紅橘色金屬烤漆上蓋不掉漆。'
+                }
+            });
+            setItemHome(bey2_FR, 0.98, -0.38, 0.72);
+            drawer1Group.add(bey2_FR);
+
+            // 第三層：底層抽屜
+            drawer2Group = new THREE.Group();
+            drawer2Group.position.set(0, -1.75, 0);
+            storageGroup.add(drawer2Group);
+            buildDrawerChassis(drawer2Group, boxW - 0.26, 1.42, boxD - 0.22);
+
+            const bey3_FR = createBeybladeMesh({
+                blades: 3, outerColorLight: '#cbd5e1', outerColorMain: '#64748b', outerColorDark: '#334155',
+                innerRingColor: '#92400e', chipBg: '#b45309', chipBorder: '#fde68a',
+                emblemColor: '#fef3c7', emblemText: '🛡', ratchetColor: '#78350f', bitColor: '#d97706',
+                rotY: 0.2, presetKey: 'bey3_FR',
+                info: {
+                    layer: '第三層 • 底層抽屜', title: '古銅金色中心蓋銀色陀螺',
+                    subtitle: '底層主力收藏 • 右前方位置', protection: '右側獨立區隔擺放',
+                    position: '第三層抽屜右前方', note: '放置於底層抽屜右前方，透過透明正面無需拉開也能欣賞。'
+                }
+            });
+            setItemHome(bey3_FR, 1.0, -0.38, 0.75);
+            drawer2Group.add(bey3_FR);
+
+            const bag3_BL = createPartsBagMesh({
+                w: 1.85, d: 2.2, isWhiteBag: false, rotY: 0.05, presetKey: 'bag3_BL',
+                parts: [
+                    { type: 'bit', color: '#7e22ce', x: -0.35, z: 0.35, rot: 0.3 },
+                    { type: 'bit', color: '#dc2626', x: 0.32, z: 0.2, rot: -0.4 },
+                    { type: 'bit', color: '#a855f7', x: -0.15, z: -0.45, rot: 0.8 },
+                    { type: 'ratchet', color: '#be123c', x: 0.25, z: -0.45 }
+                ],
+                info: {
+                    layer: '第三層 • 底層抽屜', title: '紫色與紅色軸心（Bit）零件袋',
+                    subtitle: '改造軸心集中區 • 左後方位置', protection: '透明夾鏈袋集中防遺失',
+                    position: '第三層抽屜左後方', note: '紫色與紅色替換軸心集中裝在左側夾鏈袋中，防止小零件滾動遺失。'
+                }
+            });
+            setItemHome(bag3_BL, -0.95, -0.48, -0.25);
+            drawer2Group.add(bag3_BL);
+
+            const bey3_FL = createBeybladeMesh({
+                blades: 3, outerColorLight: '#f1f5f9', outerColorMain: '#94a3b8', outerColorDark: '#475569',
+                innerRingColor: '#52525b', chipBg: '#713f12', chipBorder: '#e2e8f0',
+                emblemColor: '#f8fafc', emblemText: '🐺', ratchetColor: '#3f3f46', bitColor: '#7e22ce',
+                rotY: -0.6, presetKey: 'bey3_FL',
+                info: {
+                    layer: '第三層 • 底層抽屜', title: '銀灰金屬上蓋陀螺（疊層收納）',
+                    subtitle: '高密度空間利用 • 疊放於左側零件袋上', protection: '下方墊有軸心零件夾鏈袋防刮',
+                    position: '第三層抽屜左前方（零件袋上方）', note: '疊放於第三層左下角零件袋上方，最大化利用抽屜垂直空間。'
+                }
+            });
+            setItemHome(bey3_FL, -0.95, -0.12, 0.55);
+            drawer2Group.add(bey3_FL);
+        }
+
+        // 建立抽屜外框與條紋把手
+        function buildDrawerChassis(group, w, h, d) {
+            group.add(createAcrylicPanel(w, 0.08, d, 0, -h / 2, 0));
+            group.add(createAcrylicPanel(0.08, h, d, -w / 2, 0, 0));
+            group.add(createAcrylicPanel(0.08, h, d, w / 2, 0, 0));
+            group.add(createAcrylicPanel(w, h, 0.08, 0, 0, -d / 2));
+            group.add(createAcrylicPanel(w, h, 0.1, 0, 0, d / 2));
+
+            const handleGroup = createAcrylicPanel(1.05, 0.34, 0.28, 0, 0.05, d / 2 + 0.18);
+            for (let i = -3; i <= 3; i++) {
+                const ribGeo = new THREE.BoxGeometry(0.03, 0.28, 0.04);
+                const ribMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.7 });
+                const rib = new THREE.Mesh(ribGeo, ribMat);
+                rib.position.set(i * 0.11, 0.05, d / 2 + 0.32);
+                handleGroup.add(rib);
+            }
+            group.add(handleGroup);
+        }
+
+        function setItemHome(mesh, x, y, z) {
+            mesh.position.set(x, y, z);
+            mesh.userData.homePos.set(x, y, z);
+            interactiveItems.push(mesh);
+        }
+
+        // ==========================================
+        // 上傳圖片新增物件、防重疊排位與 localStorage 邏輯
+        // ==========================================
+
+        function openUploadModal() {
+            pendingUploadDataUrl = null;
+            document.getElementById('file-input').value = '';
+            document.getElementById('upload-placeholder').classList.remove('hidden');
+            document.getElementById('upload-preview-box').classList.add('hidden');
+            document.getElementById('modal-error-msg').classList.add('hidden');
+            document.getElementById('input-item-name').value = '';
+            document.getElementById('input-item-note').value = '';
+            document.getElementById('input-item-tier').value = '2F';
+            autoSuggestPositionForModal();
+
+            const modal = document.getElementById('upload-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeUploadModal() {
+            const modal = document.getElementById('upload-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // 拖放圖片事件綁定
+        function bindModalDragAndDrop() {
+            const dropZone = document.getElementById('drop-zone');
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('border-sky-400', 'bg-sky-500/10');
+            });
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('border-sky-400', 'bg-sky-500/10');
+            });
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-sky-400', 'bg-sky-500/10');
+                if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                    processImageFile(e.dataTransfer.files[0]);
+                }
+            });
+        }
+
+        function handleFileSelect(e) {
+            if (e.target.files && e.target.files[0]) {
+                processImageFile(e.target.files[0]);
+            }
+        }
+
+        // 讀取並壓縮圖片，方便貼圖與 localStorage 保存
+        function processImageFile(file) {
+            if (!file.type.startsWith('image/')) return;
+
+            const nameInput = document.getElementById('input-item-name');
+            if (!nameInput.value.trim()) {
+                nameInput.value = file.name.replace(/\.[^/.]+$/, '');
+            }
+
+            const reader = new FileReader();
+            reader.onload = function (event) {
+                const img = new Image();
+                img.onload = function () {
+                    // 將圖片縮放至最大 360x360 以節省 localStorage 空間並保持清晰
+                    const maxDim = 360;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+
+                    pendingUploadDataUrl = canvas.toDataURL('image/png', 0.9);
+                    showModalImagePreview(pendingUploadDataUrl);
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // 快速生成預設測試貼圖 (方便無圖片時體驗)
+        function applyPresetSticker(title, bgColor, emoji) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            const grad = ctx.createRadialGradient(128, 128, 20, 128, 128, 120);
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.35, bgColor);
+            grad.addColorStop(1, '#0f172a');
+
+            ctx.beginPath();
+            ctx.arc(128, 128, 120, 0, Math.PI * 2);
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.lineWidth = 8;
+            ctx.strokeStyle = '#f8fafc';
+            ctx.stroke();
+
+            ctx.font = '105px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(emoji, 128, 136);
+
+            pendingUploadDataUrl = canvas.toDataURL('image/png');
+            document.getElementById('input-item-name').value = title;
+            showModalImagePreview(pendingUploadDataUrl);
+        }
+
+        function showModalImagePreview(dataUrl) {
+            document.getElementById('upload-placeholder').classList.add('hidden');
+            document.getElementById('upload-preview-box').classList.remove('hidden');
+            document.getElementById('modal-preview-img').src = dataUrl;
+            document.getElementById('modal-error-msg').classList.add('hidden');
+        }
+
+        // 自動在指定層級尋找不與現有物件重疊的空位座標 (X, Z)
+        function findNonOverlappingSlot(tier) {
+            const { parent } = getTierContainerAndBaseY(tier);
+            const occupied = interactiveItems
+                .filter(m => m.parent === parent)
+                .map(m => ({ x: m.userData.homePos.x, z: m.userData.homePos.z }));
+
+            // 候選格位座標
+            const candidates = [
+                { x: -1.0, z: 0.75 },
+                { x: 1.0, z: -0.75 },
+                { x: 0.0, z: 0.0 },
+                { x: -1.0, z: -0.75 },
+                { x: 1.0, z: 0.75 },
+                { x: 0.0, z: 0.85 },
+                { x: 0.0, z: -0.85 }
+            ];
+
+            let bestSlot = candidates[0];
+            let maxMinDist = -1;
+
+            for (const cand of candidates) {
+                let minDist = 999;
+                for (const occ of occupied) {
+                    const d = Math.hypot(cand.x - occ.x, cand.z - occ.z);
+                    if (d < minDist) minDist = d;
+                }
+                if (minDist > maxMinDist) {
+                    maxMinDist = minDist;
+                    bestSlot = cand;
+                }
+            }
+            return bestSlot;
+        }
+
+        function autoSuggestPositionForModal() {
+            const tier = document.getElementById('input-item-tier').value;
+            const slot = findNonOverlappingSlot(tier);
+            document.getElementById('input-pos-x').value = slot.x;
+            document.getElementById('input-pos-z').value = slot.z;
+            document.getElementById('modal-x-val').textContent = slot.x.toFixed(2);
+            document.getElementById('modal-z-val').textContent = slot.z.toFixed(2);
+        }
+
+        // 確認新增自訂物件至 3D 場景並存入 localStorage
+        function confirmAddCustomItem() {
+            if (!pendingUploadDataUrl) {
+                document.getElementById('modal-error-msg').classList.remove('hidden');
+                return;
+            }
+
+            const name = document.getElementById('input-item-name').value.trim() || '自訂上傳物件';
+            const tier = document.getElementById('input-item-tier').value;
+            const style = document.querySelector('input[name="item-style"]:checked').value;
+            const x = parseFloat(document.getElementById('input-pos-x').value) || 0;
+            const z = parseFloat(document.getElementById('input-pos-z').value) || 0;
+            const note = document.getElementById('input-item-note').value.trim();
+
+            const newItemData = {
+                id: 'custom_' + Date.now(),
+                name,
+                tier,
+                style,
+                x,
+                z,
+                note,
+                imageDataUrl: pendingUploadDataUrl
+            };
+
+            customItemsData.push(newItemData);
+            saveCustomItemsToStorage();
+
+            const mesh = spawnCustomMeshInScene(newItemData);
+            closeUploadModal();
+
+            // 自動打開目標收納層級，讓使用者立刻看到剛放進去的 3D 物件
+            if (tier === '1F') state.lidOpen = true;
+            if (tier === '2F') state.drawer1Open = true;
+            if (tier === '3F') state.drawer2Open = true;
+            if (isEmptyMode) toggleEmptyMode();
+            updateLayerButtonsUI();
+
+            // 自動選中該新物件並顯示詳情
+            selectItem(mesh);
+            showToast(`已將「${name}」放入 ${tier}！`);
+        }
+
+        // 在 3D 場景中生成單個自訂物件並掛載到對應抽屜/頂層
+        function spawnCustomMeshInScene(itemData) {
+            const mesh = createCustomUploadedMesh(itemData);
+            const { parent, baseY } = getTierContainerAndBaseY(itemData.tier);
+            setItemHome(mesh, itemData.x, baseY, itemData.z);
+            parent.add(mesh);
+            updateResetButtonVisibility();
+            return mesh;
+        }
+
+        // 儲存至 localStorage
+        function saveCustomItemsToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(customItemsData));
+            } catch (err) {
+                console.warn('localStorage 容量已滿，部分圖片可能無法持久化：', err);
+            }
+            updateResetButtonVisibility();
+        }
+
+        // 從 localStorage 還原自訂物件
+        function loadCustomItemsFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    customItemsData = JSON.parse(raw);
+                    customItemsData.forEach(item => spawnCustomMeshInScene(item));
+                }
+            } catch (err) {
+                console.warn('載入自訂物件失敗：', err);
+            }
+            updateResetButtonVisibility();
+        }
+
+        // 更新已選取自訂物件的層級
+        function updateSelectedCustomTier(newTier) {
+            if (!selectedItem || !selectedItem.userData.isCustom) return;
+            const customId = selectedItem.userData.customId;
+            const dataObj = customItemsData.find(d => d.id === customId);
+            if (!dataObj) return;
+
+            dataObj.tier = newTier;
+            const { parent, baseY } = getTierContainerAndBaseY(newTier);
+            if (selectedItem.parent !== parent) {
+                parent.add(selectedItem);
+            }
+            selectedItem.userData.homePos.y = baseY;
+            selectedItem.position.y = baseY;
+
+            const tierNames = {
+                '1F': '第一層 • 上掀蓋區',
+                '2F': '第二層 • 中層抽屜',
+                '3F': '第三層 • 底層抽屜'
+            };
+            selectedItem.userData.info.layer = tierNames[newTier] || '自訂收納層';
+            selectedItem.userData.info.position = `${newTier} 座標 (X: ${dataObj.x.toFixed(2)}, Z: ${dataObj.z.toFixed(2)})`;
+
+            if (newTier === '1F') state.lidOpen = true;
+            if (newTier === '2F') state.drawer1Open = true;
+            if (newTier === '3F') state.drawer2Open = true;
+            updateLayerButtonsUI();
+
+            document.getElementById('detail-layer-badge').textContent = selectedItem.userData.info.layer;
+            document.getElementById('detail-position').textContent = selectedItem.userData.info.position;
+            saveCustomItemsToStorage();
+        }
+
+        // 更新已選取自訂物件的 X / Z 座標
+        function updateSelectedCustomPos() {
+            if (!selectedItem || !selectedItem.userData.isCustom) return;
+            const customId = selectedItem.userData.customId;
+            const dataObj = customItemsData.find(d => d.id === customId);
+            if (!dataObj) return;
+
+            const x = parseFloat(document.getElementById('edit-item-x').value) || 0;
+            const z = parseFloat(document.getElementById('edit-item-z').value) || 0;
+            document.getElementById('edit-x-val').textContent = x.toFixed(2);
+            document.getElementById('edit-z-val').textContent = z.toFixed(2);
+
+            dataObj.x = x;
+            dataObj.z = z;
+            selectedItem.userData.homePos.x = x;
+            selectedItem.userData.homePos.z = z;
+            selectedItem.position.x = x;
+            selectedItem.position.z = z;
+            selectedItem.userData.info.position = `${dataObj.tier} 座標 (X: ${x.toFixed(2)}, Z: ${z.toFixed(2)})`;
+            document.getElementById('detail-position').textContent = selectedItem.userData.info.position;
+            saveCustomItemsToStorage();
+        }
+
+        // 刪除已選取的自訂物件
+        function deleteSelectedCustomItem() {
+            if (!selectedItem || !selectedItem.userData.isCustom) return;
+            const customId = selectedItem.userData.customId;
+            const targetMesh = selectedItem;
+
+            customItemsData = customItemsData.filter(d => d.id !== customId);
+            interactiveItems = interactiveItems.filter(m => m !== targetMesh);
+            if (targetMesh.parent) {
+                targetMesh.parent.remove(targetMesh);
+            }
+
+            clearSelection();
+            saveCustomItemsToStorage();
+            showToast('已刪除自訂物件');
+        }
+
+        // 還原預設配置 (清除所有自訂物件與預設物件拖曳座標)
+        function resetToOriginalPreset() {
+            const customMeshes = interactiveItems.filter(m => m.userData.isCustom);
+            customMeshes.forEach(m => {
+                if (m.parent) m.parent.remove(m);
+            });
+            interactiveItems = interactiveItems.filter(m => !m.userData.isCustom);
+            customItemsData = [];
+            presetPositionsData = {};
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(PRESET_POS_STORAGE_KEY);
+
+            // 還原所有預設物件初始 homePos 與位置
+            storageGroup.traverse(obj => {
+                if (obj.userData && obj.userData.isInteractive && !obj.userData.isCustom) {
+                    const pKey = obj.userData.presetKey;
+                    if (pKey && obj.userData.initialHomePos) {
+                        obj.userData.homePos.copy(obj.userData.initialHomePos);
+                        obj.position.copy(obj.userData.initialHomePos);
+                    }
+                }
+            });
+
+            clearSelection();
+            updateResetButtonVisibility();
+            showToast('已還原為原圖預設配置與初始位置！');
+        }
+
+        function savePresetPositionsToStorage() {
+            try {
+                localStorage.setItem(PRESET_POS_STORAGE_KEY, JSON.stringify(presetPositionsData));
+            } catch (err) {
+                console.warn('儲存預設物件座標失敗：', err);
+            }
+            updateResetButtonVisibility();
+        }
+
+        function loadPresetPositionsFromStorage() {
+            try {
+                const raw = localStorage.getItem(PRESET_POS_STORAGE_KEY);
+                if (!raw) return;
+                presetPositionsData = JSON.parse(raw) || {};
+
+                interactiveItems.forEach(item => {
+                    const key = item.userData.presetKey;
+                    if (key && presetPositionsData[key]) {
+                        const saved = presetPositionsData[key];
+                        if (typeof saved.x === 'number') item.userData.homePos.x = saved.x;
+                        if (typeof saved.z === 'number') item.userData.homePos.z = saved.z;
+                        if (saved.tier) {
+                            const { parent, baseY } = getTierContainerAndBaseY(saved.tier);
+                            parent.add(item);
+                            item.userData.homePos.y = baseY;
+                            const tierNames = { '1F': '第一層 • 上掀蓋區', '2F': '第二層 • 中層抽屜', '3F': '第三層 • 底層抽屜' };
+                            item.userData.info.layer = tierNames[saved.tier] || item.userData.info.layer;
+                        }
+                        item.position.copy(item.userData.homePos);
+                        item.userData.info.position = `自訂拖曳 (${item.userData.homePos.x.toFixed(2)}, ${item.userData.homePos.z.toFixed(2)})`;
+                    }
+                });
+            } catch (err) {
+                console.warn('載入預設物件座標失敗：', err);
+            }
+            updateResetButtonVisibility();
+        }
+
+        function toggleFreeDragMode() {
+            freeDragEnabled = !freeDragEnabled;
+            const btn = document.getElementById('btn-free-drag');
+            const dot = document.getElementById('free-drag-dot');
+            if (freeDragEnabled) {
+                btn.className = 'px-3 py-2 rounded-xl text-xs font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 hover:bg-cyan-500/30 active:scale-95 transition flex items-center gap-1.5';
+                dot.className = 'w-2 h-2 rounded-full bg-cyan-300 animate-pulse';
+                btn.lastElementChild.textContent = '自由拖曳內容物：開';
+                showToast('已開啟 3D 自由拖曳內容物（可拖曳改位或點擊檢視）');
+            } else {
+                draggedItem = null;
+                btn.className = 'px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700 active:scale-95 transition flex items-center gap-1.5';
+                dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+                btn.lastElementChild.textContent = '自由拖曳內容物：關';
+                showToast('已關閉自由拖曳，拖曳畫面將僅旋轉 180° 視角');
+            }
+        }
+
+        function updateResetButtonVisibility() {
+            const btn = document.getElementById('btn-reset-preset');
+            const hasCustom = customItemsData.length > 0;
+            const hasMovedPreset = Object.keys(presetPositionsData).length > 0;
+            if (hasCustom || hasMovedPreset) {
+                btn.classList.remove('hidden');
+            } else {
+                btn.classList.add('hidden');
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast-banner');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                toast.classList.remove('opacity-100');
+            }, 2600);
+        }
+
+        // ==========================================
+        // 抽屜開關、視角與詳情檢視控制
+        // ==========================================
+
+        function toggleLayer(layer) {
+            if (layer === 'lid') state.lidOpen = !state.lidOpen;
+            else if (layer === 'drawer1') state.drawer1Open = !state.drawer1Open;
+            else if (layer === 'drawer2') state.drawer2Open = !state.drawer2Open;
+            updateLayerButtonsUI();
+        }
+
+        function toggleAllLayers() {
+            const anyOpen = state.lidOpen || state.drawer1Open || state.drawer2Open;
+            const targetState = !anyOpen;
+            state.lidOpen = targetState;
+            state.drawer1Open = targetState;
+            state.drawer2Open = targetState;
+            updateLayerButtonsUI();
+        }
+
+        function updateLayerButtonsUI() {
+            const btnLid = document.getElementById('btn-lid');
+            const btnD1 = document.getElementById('btn-drawer1');
+            const btnD2 = document.getElementById('btn-drawer2');
+            const btnAll = document.getElementById('btn-toggle-all');
+
+            btnLid.innerHTML = `<span class="w-2 h-2 rounded-full ${state.lidOpen ? 'bg-white animate-pulse' : 'bg-slate-400'}"></span> 1F 上掀蓋 (${state.lidOpen ? '已開啟' : '已關閉'})`;
+            btnLid.className = `px-3 py-2 rounded-xl text-xs font-semibold shadow-sm active:scale-95 transition flex items-center gap-1.5 ${state.lidOpen ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300 border border-slate-700'}`;
+
+            btnD1.innerHTML = `<span class="w-2 h-2 rounded-full ${state.drawer1Open ? 'bg-white animate-pulse' : 'bg-slate-400'}"></span> 2F 中抽屜 (${state.drawer1Open ? '已拉出' : '已推回'})`;
+            btnD1.className = `px-3 py-2 rounded-xl text-xs font-semibold shadow-sm active:scale-95 transition flex items-center gap-1.5 ${state.drawer1Open ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300 border border-slate-700'}`;
+
+            btnD2.innerHTML = `<span class="w-2 h-2 rounded-full ${state.drawer2Open ? 'bg-white animate-pulse' : 'bg-slate-400'}"></span> 3F 底抽屜 (${state.drawer2Open ? '已拉出' : '已推回'})`;
+            btnD2.className = `px-3 py-2 rounded-xl text-xs font-semibold shadow-sm active:scale-95 transition flex items-center gap-1.5 ${state.drawer2Open ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300 border border-slate-700'}`;
+
+            const anyOpen = state.lidOpen || state.drawer1Open || state.drawer2Open;
+            btnAll.textContent = anyOpen ? '全部收納關閉' : '全部展開展示';
+        }
+
+        function toggleEmptyMode() {
+            isEmptyMode = !isEmptyMode;
+            const btn = document.getElementById('btn-empty-mode');
+            if (isEmptyMode) {
+                btn.textContent = '一鍵裝回原位';
+                btn.classList.replace('bg-amber-500/90', 'bg-sky-500');
+                clearSelection();
+                state.lidOpen = true;
+                state.drawer1Open = true;
+                state.drawer2Open = true;
+                updateLayerButtonsUI();
+            } else {
+                btn.textContent = '清空展示 / 歸位';
+                btn.classList.replace('bg-sky-500', 'bg-amber-500/90');
+            }
+        }
+
+        function setCameraView(azimuth, polar) {
+            state.targetAzimuthDeg = Math.max(-90, Math.min(90, azimuth));
+            state.targetPolarDeg = polar;
+            document.getElementById('angle-slider').value = state.targetAzimuthDeg;
+            document.getElementById('angle-display').textContent = `${Math.round(state.targetAzimuthDeg)}°`;
+
+            document.querySelectorAll('.view-btn').forEach(btn => {
+                const a = btn.getAttribute('data-angle');
+                const isMatch = (polar > 50 && a === 'top') || (polar <= 50 && Number(a) === azimuth);
+                if (isMatch) {
+                    btn.className = 'view-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-slate-950 shadow-sm transition whitespace-nowrap';
+                } else if (a === 'top') {
+                    btn.className = 'view-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/20 transition whitespace-nowrap';
+                } else {
+                    btn.className = 'view-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-800 transition whitespace-nowrap';
+                }
+            });
+        }
+
+        function selectItem(item) {
+            selectedItem = item;
+            const info = item.userData.info;
+            if (!info) return;
+
+            document.getElementById('detail-layer-badge').textContent = info.layer;
+            document.getElementById('detail-title').textContent = info.title;
+            document.getElementById('detail-subtitle').textContent = info.subtitle;
+            document.getElementById('detail-protection').textContent = info.protection;
+            document.getElementById('detail-position').textContent = info.position;
+            document.getElementById('detail-note').textContent = info.note;
+
+            const imgWrapper = document.getElementById('detail-image-wrapper');
+            const customControls = document.getElementById('custom-item-controls');
+
+            if (item.userData.isCustom) {
+                imgWrapper.classList.remove('hidden');
+                document.getElementById('detail-image-preview').src = info.imageDataUrl;
+                customControls.classList.remove('hidden');
+
+                const dataObj = customItemsData.find(d => d.id === item.userData.customId);
+                if (dataObj) {
+                    document.getElementById('edit-item-tier').value = dataObj.tier;
+                    document.getElementById('edit-item-x').value = dataObj.x;
+                    document.getElementById('edit-item-z').value = dataObj.z;
+                    document.getElementById('edit-x-val').textContent = dataObj.x.toFixed(2);
+                    document.getElementById('edit-z-val').textContent = dataObj.z.toFixed(2);
+                }
+            } else {
+                imgWrapper.classList.add('hidden');
+                customControls.classList.add('hidden');
+            }
+
+            const panel = document.getElementById('detail-panel');
+            panel.classList.remove('opacity-0', 'translate-y-2', 'pointer-events-none');
+            panel.classList.add('opacity-100', 'translate-y-0', 'pointer-events-auto');
+        }
+
+        function clearSelection() {
+            selectedItem = null;
+            const panel = document.getElementById('detail-panel');
+            panel.classList.add('opacity-0', 'translate-y-2', 'pointer-events-none');
+            panel.classList.remove('opacity-100', 'translate-y-0', 'pointer-events-auto');
+        }
+
+        function updateCameraPosition(instant = false) {
+            if (!instant) {
+                state.azimuthDeg += (state.targetAzimuthDeg - state.azimuthDeg) * 0.12;
+                state.polarDeg += (state.targetPolarDeg - state.polarDeg) * 0.12;
+                state.radius += (state.targetRadius - state.radius) * 0.12;
+            } else {
+                state.azimuthDeg = state.targetAzimuthDeg;
+                state.polarDeg = state.targetPolarDeg;
+            }
+
+            const azRad = THREE.MathUtils.degToRad(state.azimuthDeg);
+            const polRad = THREE.MathUtils.degToRad(state.polarDeg);
+
+            const x = state.radius * Math.cos(polRad) * Math.sin(azRad);
+            const y = state.radius * Math.sin(polRad) + 0.3;
+            const z = state.radius * Math.cos(polRad) * Math.cos(azRad);
+
+            camera.position.set(x, y, z);
+            camera.lookAt(0, -0.35, 0.35);
+        }
+
+        function bindEvents() {
+            const slider = document.getElementById('angle-slider');
+            slider.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                state.targetAzimuthDeg = val;
+                document.getElementById('angle-display').textContent = `${Math.round(val)}°`;
+            });
+
+            const dom = renderer.domElement;
+
+            dom.addEventListener('pointerdown', (e) => {
+                dragDistance = 0;
+                prevPointer = { x: e.clientX, y: e.clientY };
+
+                // 嘗試命中可互動內容物以便進行直接 3D 拖曳
+                if (freeDragEnabled && !isEmptyMode) {
+                    const hitItem = raycastInteractiveItem(e.clientX, e.clientY);
+                    if (hitItem) {
+                        draggedItem = hitItem;
+                        isDragging = false; // 拖曳物件時停用相機旋轉
+                        dom.style.cursor = 'grabbing';
+
+                        // 建立與目前物件世界高度一致的水平拖曳平面 (Y = hitWorldPos.y)
+                        const hitWorldPos = new THREE.Vector3();
+                        draggedItem.getWorldPosition(hitWorldPos);
+                        dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), hitWorldPos);
+
+                        const intersectPt = new THREE.Vector3();
+                        if (raycaster.ray.intersectPlane(dragPlane, intersectPt)) {
+                            dragOffset.copy(hitWorldPos).sub(intersectPt);
+                        }
+                        return;
+                    }
+                }
+
+                // 未點中內容物或已關閉自由拖曳 -> 進入 180° 相機拖曳模式
+                draggedItem = null;
+                isDragging = true;
+                dom.style.cursor = 'grab';
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                const dx = e.clientX - prevPointer.x;
+                const dy = e.clientY - prevPointer.y;
+                dragDistance += Math.hypot(dx, dy);
+                prevPointer = { x: e.clientX, y: e.clientY };
+
+                // 1. 正在直接拖曳 3D 內容物
+                if (draggedItem) {
+                    updatePointerNDC(e.clientX, e.clientY);
+                    raycaster.setFromCamera(mouse, camera);
+
+                    const intersectPt = new THREE.Vector3();
+                    if (raycaster.ray.intersectPlane(dragPlane, intersectPt)) {
+                        const targetWorld = intersectPt.add(dragOffset);
+
+                        // 將世界座標轉換回所屬抽屜/層級的區域座標
+                        const parentWorldPos = new THREE.Vector3();
+                        draggedItem.parent.getWorldPosition(parentWorldPos);
+                        const localX = targetWorld.x - parentWorldPos.x;
+                        const localZ = targetWorld.z - parentWorldPos.z;
+
+                        // 限制在櫃體／抽屜安全範圍內 (X: -1.35~1.35, Z: -1.25~1.25)
+                        const clampedX = Math.max(-1.35, Math.min(1.35, localX));
+                        const clampedZ = Math.max(-1.25, Math.min(1.25, localZ));
+
+                        draggedItem.userData.homePos.x = clampedX;
+                        draggedItem.userData.homePos.z = clampedZ;
+                        draggedItem.position.x = clampedX;
+                        draggedItem.position.z = clampedZ;
+
+                        // 若目前正選中該物件，同步更新右側詳情座標顯示
+                        if (selectedItem === draggedItem) {
+                            const xEl = document.getElementById('edit-item-x');
+                            const zEl = document.getElementById('edit-item-z');
+                            if (xEl && zEl) {
+                                xEl.value = clampedX;
+                                zEl.value = clampedZ;
+                                document.getElementById('edit-x-val').textContent = clampedX.toFixed(2);
+                                document.getElementById('edit-z-val').textContent = clampedZ.toFixed(2);
+                            }
+                            document.getElementById('detail-position').textContent = `拖曳定位 (${clampedX.toFixed(2)}, ${clampedZ.toFixed(2)})`;
+                        }
+                    }
+                    return;
+                }
+
+                // 2. 拖曳背景旋轉 180 度視角
+                if (!isDragging) {
+                    // 游標移至可拖曳物件上方時顯示 grab 手勢提示
+                    if (freeDragEnabled && !isEmptyMode && raycastInteractiveItem(e.clientX, e.clientY)) {
+                        dom.style.cursor = 'grab';
+                    } else {
+                        dom.style.cursor = 'default';
+                    }
+                    return;
+                }
+
+                state.targetAzimuthDeg = Math.max(-90, Math.min(90, state.targetAzimuthDeg - dx * 0.32));
+                state.targetPolarDeg = Math.max(10, Math.min(68, state.targetPolarDeg + dy * 0.25));
+
+                slider.value = Math.round(state.targetAzimuthDeg);
+                document.getElementById('angle-display').textContent = `${Math.round(state.targetAzimuthDeg)}°`;
+            });
+
+            window.addEventListener('pointerup', (e) => {
+                if (draggedItem) {
+                    const finishedItem = draggedItem;
+                    draggedItem = null;
+                    isDragging = false;
+                    dom.style.cursor = 'default';
+
+                    // 持久化儲存拖曳後的新座標
+                    persistDraggedItemPosition(finishedItem);
+
+                    // 若位移極小視為點擊，選取物件並開啟詳情
+                    if (dragDistance < 6) {
+                        selectItem(finishedItem);
+                    }
+                    return;
+                }
+
+                isDragging = false;
+                dom.style.cursor = 'default';
+                if (dragDistance < 6) {
+                    handleCanvasClick(e);
+                }
+            });
+
+            dom.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                state.targetRadius = Math.max(8.5, Math.min(20, state.targetRadius + e.deltaY * 0.008));
+            }, { passive: false });
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        function updatePointerNDC(clientX, clientY) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        }
+
+        function raycastInteractiveItem(clientX, clientY) {
+            updatePointerNDC(clientX, clientY);
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(interactiveItems, true);
+            if (intersects.length > 0) {
+                let target = intersects[0].object;
+                while (target && !target.userData.isInteractive) {
+                    target = target.parent;
+                }
+                return target || null;
+            }
+            return null;
+        }
+
+        function persistDraggedItemPosition(item) {
+            const x = Number(item.userData.homePos.x.toFixed(2));
+            const z = Number(item.userData.homePos.z.toFixed(2));
+
+            let tier = '1F';
+            if (item.parent === drawer1Group) tier = '2F';
+            else if (item.parent === drawer2Group) tier = '3F';
+
+            if (item.userData.isCustom) {
+                const customId = item.userData.customId;
+                const dataObj = customItemsData.find(d => d.id === customId);
+                if (dataObj) {
+                    dataObj.x = x;
+                    dataObj.z = z;
+                    dataObj.tier = tier;
+                    item.userData.info.position = `${tier} 座標 (X: ${x.toFixed(2)}, Z: ${z.toFixed(2)})`;
+                    saveCustomItemsToStorage();
+                }
+            } else if (item.userData.presetKey) {
+                presetPositionsData[item.userData.presetKey] = { x, z, tier };
+                item.userData.info.position = `${tier} 拖曳座標 (X: ${x.toFixed(2)}, Z: ${z.toFixed(2)})`;
+                savePresetPositionsToStorage();
+            }
+        }
+
+        function handleCanvasClick(e) {
+            if (isEmptyMode) return;
+            const target = raycastInteractiveItem(e.clientX, e.clientY);
+            if (target) {
+                selectItem(target);
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const targetLidAngle = state.lidOpen ? 88 * (Math.PI / 180) : 0;
+            const targetD1Z = state.drawer1Open ? 1.55 : 0;
+            const targetD2Z = state.drawer2Open ? 2.25 : 0;
+
+            state.lidAngle += (targetLidAngle - state.lidAngle) * 0.12;
+            state.drawer1Z += (targetD1Z - state.drawer1Z) * 0.12;
+            state.drawer2Z += (targetD2Z - state.drawer2Z) * 0.12;
+
+            lidPivot.rotation.x = -state.lidAngle;
+            drawer1Group.position.z = state.drawer1Z;
+            drawer2Group.position.z = state.drawer2Z;
+
+            interactiveItems.forEach((item, idx) => {
+                const home = item.userData.homePos;
+                if (draggedItem === item) {
+                    // 正在拖曳中的物件：微微抬升高度提供明確的抓取回饋
+                    item.position.x = home.x;
+                    item.position.z = home.z;
+                    item.position.y += ((home.y + 0.35) - item.position.y) * 0.25;
+                } else if (isEmptyMode) {
+                    const col = idx % 3;
+                    const row = Math.floor(idx / 3);
+                    const displayX = 3.5 + col * 1.65;
+                    const displayY = -2.25;
+                    const displayZ = -1.6 + row * 1.65;
+
+                    const parentWorldPos = new THREE.Vector3();
+                    item.parent.getWorldPosition(parentWorldPos);
+
+                    item.position.x += ((displayX - parentWorldPos.x) - item.position.x) * 0.1;
+                    item.position.y += ((displayY - parentWorldPos.y) - item.position.y) * 0.1;
+                    item.position.z += ((displayZ - parentWorldPos.z) - item.position.z) * 0.1;
+                    item.rotation.y += (item.userData.homeRotY - item.rotation.y) * 0.1;
+                } else if (selectedItem === item) {
+                    item.position.x += (home.x - item.position.x) * 0.15;
+                    item.position.y += ((home.y + 0.55) - item.position.y) * 0.15;
+                    item.position.z += (home.z - item.position.z) * 0.15;
+                    item.rotation.y += 0.025;
+                } else {
+                    item.position.lerp(home, 0.14);
+                    item.rotation.y += (item.userData.homeRotY - item.rotation.y) * 0.14;
+                }
+            });
+
+            updateCameraPosition(false);
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            init();
+            updateLayerButtonsUI();
+        };
+    </script>
+</body>
+</html>
